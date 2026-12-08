@@ -692,51 +692,74 @@
   }
   const PULSE_FREQ = 0.0048;
   // Lotusun etrafında yükselen yumuşak ışık zerrecikleri
-  function makeGlowSprite(color) {
+  // Havada süzülen ince toz/polen: çoğu küçük ve soluk, birkaçı odak dışı (bulanık) yakın zerre
+  function makeGlowSprite(rgb, soft) {
     const c = document.createElement('canvas');
-    c.width = c.height = 32;
+    c.width = c.height = 64;
     const g = c.getContext('2d');
-    const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grd.addColorStop(0, color);
-    grd.addColorStop(0.25, color);
-    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (soft) {
+      grd.addColorStop(0,   'rgba(' + rgb + ',0.55)');
+      grd.addColorStop(0.6, 'rgba(' + rgb + ',0.25)');
+      grd.addColorStop(1,   'rgba(' + rgb + ',0)');
+    } else {
+      grd.addColorStop(0,    'rgba(' + rgb + ',1)');
+      grd.addColorStop(0.12, 'rgba(' + rgb + ',0.85)');
+      grd.addColorStop(0.35, 'rgba(' + rgb + ',0.18)');
+      grd.addColorStop(1,    'rgba(' + rgb + ',0)');
+    }
     g.fillStyle = grd;
-    g.fillRect(0, 0, 32, 32);
+    g.fillRect(0, 0, 64, 64);
     return c;
   }
-  const MOTE_SPRITES = [makeGlowSprite('rgba(255,150,180,1)'), makeGlowSprite('rgba(255,214,140,1)'), makeGlowSprite('rgba(255,235,240,1)')];
+  const MOTE_RGB = ['255,236,214', '255,222,196', '255,214,226', '246,240,255'];
+  const MOTE_SHARP = MOTE_RGB.map(function (c) { return makeGlowSprite(c, false); });
+  const MOTE_SOFT  = MOTE_RGB.map(function (c) { return makeGlowSprite(c, true); });
   const motes = [];
   let motesStart = 0, lastNow = 0;
   function spawnMote(m, fresh) {
-    // ekranın altından çıkıp yukarı süzülür; küçükler uzakta gibi yavaş ve soluk
-    const depth = Math.random();
+    m.near = Math.random() < 0.12;
+    const pick = Math.floor(Math.random() * MOTE_RGB.length);
+    if (m.near) {               // odak dışı, kameraya yakın
+      m.spr = MOTE_SOFT[pick];
+      m.size = rand(16, 30);
+      m.alpha = rand(0.05, 0.11);
+      m.vy = rand(9, 16);
+    } else {                    // uzak, ince zerre
+      m.spr = MOTE_SHARP[pick];
+      m.size = rand(6, 12);
+      m.alpha = rand(0.22, 0.58);
+      m.vy = rand(3, 9);
+    }
     m.x = rand(0, cw());
-    m.y = fresh ? rand(0, ch()) : ch() + rand(5, 40);
-    m.size = 3 + depth * 11;
-    m.vy = 10 + depth * 28;       // px/sn yukarı
-    m.alpha = 0.35 + depth * 0.55;
-    m.sway = rand(8, 26); m.swaySp = rand(0.3, 0.9); m.ph = rand(0, Math.PI * 2);
-    m.tw = rand(0.8, 2.2);        // parıldama hızı
-    m.spr = MOTE_SPRITES[Math.floor(Math.random() * MOTE_SPRITES.length)];
+    m.y = fresh ? rand(0, ch()) : ch() + m.size;
+    m.vx = rand(-3, 3);
+    m.a1 = rand(4, 14); m.f1 = rand(0.15, 0.4);   // iki farklı salınım = düzensiz, doğal sürüklenme
+    m.a2 = rand(2, 6);  m.f2 = rand(0.5, 1.1);
+    m.ph = rand(0, Math.PI * 2);
+    m.tw = rand(0.3, 0.9);
   }
   function drawMotes(now) {
     const dt = Math.min(0.05, (now - lastNow) / 1000);
     lastNow = now;
     if (!motes.length) {
       motesStart = now;
-      for (let i = 0; i < (window.innerWidth < 600 ? 65 : 120); i++) { const m = {}; spawnMote(m, true); motes.push(m); }
+      for (let i = 0; i < (window.innerWidth < 600 ? 45 : 80); i++) { const m = {}; spawnMote(m, true); motes.push(m); }
     }
-    const k = Math.min(1, (now - motesStart) / 2500);
-    const H = ch();
+    const k = Math.min(1, (now - motesStart) / 4000);
+    const H = ch(), t = now * 0.001;
+    ctx.globalCompositeOperation = 'lighter';
     for (const m of motes) {
       m.y -= m.vy * dt;
-      if (m.y < -20) { spawnMote(m, false); continue; }
-      const edge = Math.min(1, m.y / (H * 0.15), (H + 40 - m.y) / (H * 0.12)); // üstte ve altta yumuşak giriş/çıkış
-      const twinkle = 0.65 + 0.35 * Math.sin(now * 0.001 * m.tw + m.ph);
-      ctx.globalAlpha = k * m.alpha * Math.max(0, edge) * twinkle;
-      const x = m.x + Math.sin(now * 0.001 * m.swaySp + m.ph) * m.sway;
+      m.x += m.vx * dt;
+      if (m.y < -m.size) { spawnMote(m, false); continue; }
+      const edge = Math.max(0, Math.min(1, m.y / (H * 0.2), (H - m.y) / (H * 0.15)));
+      const twinkle = 0.8 + 0.2 * Math.sin(t * m.tw + m.ph);
+      ctx.globalAlpha = k * m.alpha * edge * twinkle;
+      const x = m.x + Math.sin(t * m.f1 + m.ph) * m.a1 + Math.sin(t * m.f2 + m.ph * 1.7) * m.a2;
       ctx.drawImage(m.spr, x - m.size / 2, m.y - m.size / 2, m.size, m.size);
     }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
   function frame(now) {
