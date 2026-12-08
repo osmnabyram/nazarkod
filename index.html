@@ -708,13 +708,15 @@
   const motes = [];
   let motesStart = 0, lastNow = 0;
   function spawnMote(m, fresh) {
-    const R = Math.min(cw(), ch()) * 0.42;
-    m.x = cw() / 2 + rand(-R, R);
-    m.y = fresh ? ch() * 0.48 + rand(-R, R * 0.4) : ch() * 0.48 + rand(R * 0.1, R * 0.45);
-    m.vy = rand(8, 22);           // px/sn yukarı
-    m.sway = rand(6, 18); m.swaySp = rand(0.4, 1.1); m.ph = rand(0, Math.PI * 2);
-    m.size = rand(5, 12);
-    m.life = 0; m.maxLife = rand(5, 10);
+    // ekranın altından çıkıp yukarı süzülür; küçükler uzakta gibi yavaş ve soluk
+    const depth = Math.random();
+    m.x = rand(0, cw());
+    m.y = fresh ? rand(0, ch()) : ch() + rand(5, 40);
+    m.size = 3 + depth * 11;
+    m.vy = 10 + depth * 28;       // px/sn yukarı
+    m.alpha = 0.35 + depth * 0.55;
+    m.sway = rand(8, 26); m.swaySp = rand(0.3, 0.9); m.ph = rand(0, Math.PI * 2);
+    m.tw = rand(0.8, 2.2);        // parıldama hızı
     m.spr = MOTE_SPRITES[Math.floor(Math.random() * MOTE_SPRITES.length)];
   }
   function drawMotes(now) {
@@ -722,15 +724,16 @@
     lastNow = now;
     if (!motes.length) {
       motesStart = now;
-      for (let i = 0; i < (window.innerWidth < 600 ? 40 : 70); i++) { const m = {}; spawnMote(m, true); m.life = rand(0, m.maxLife); motes.push(m); }
+      for (let i = 0; i < (window.innerWidth < 600 ? 65 : 120); i++) { const m = {}; spawnMote(m, true); motes.push(m); }
     }
     const k = Math.min(1, (now - motesStart) / 2500);
+    const H = ch();
     for (const m of motes) {
-      m.life += dt;
-      if (m.life >= m.maxLife) { spawnMote(m, false); continue; }
       m.y -= m.vy * dt;
-      const t = m.life / m.maxLife;
-      ctx.globalAlpha = k * Math.sin(t * Math.PI) * 0.85;
+      if (m.y < -20) { spawnMote(m, false); continue; }
+      const edge = Math.min(1, m.y / (H * 0.15), (H + 40 - m.y) / (H * 0.12)); // üstte ve altta yumuşak giriş/çıkış
+      const twinkle = 0.65 + 0.35 * Math.sin(now * 0.001 * m.tw + m.ph);
+      ctx.globalAlpha = k * m.alpha * Math.max(0, edge) * twinkle;
       const x = m.x + Math.sin(now * 0.001 * m.swaySp + m.ph) * m.sway;
       ctx.drawImage(m.spr, x - m.size / 2, m.y - m.size / 2, m.size, m.size);
     }
