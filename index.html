@@ -445,7 +445,9 @@
   function buildRoseMap() {
     // 3D Lotus with ultra-dense, crisp petals and abundant green base
     const isMobile = window.innerWidth < 600;
-    const unit = isMobile ? cw() * 0.055 : Math.min(cw(), ch()) * 0.040;
+    // telefonda tüm çiçek (yapraklar dahil) ekran genişliğine sığsın
+    const unit = isMobile ? cw() * 0.042 : Math.min(cw(), ch()) * 0.040;
+    const padK = isMobile ? 0.7 : 1;
     const cx = cw() / 2;
     const cy = ch() * 0.48; 
     const map = [];
@@ -500,14 +502,14 @@
         if (pad > 0.3) {
             // Main large pad
             if (angle > -0.2 && angle < 0.1) continue; 
-            r = Math.sqrt(Math.random()) * unit * 16;
+            r = Math.sqrt(Math.random()) * unit * 16 * padK;
             px = r * Math.cos(angle);
             py = r * Math.sin(angle);
         } else {
             // Secondary pad offsetting the base
             if (angle > 1.2 && angle < 1.6) continue; 
-            r = Math.sqrt(Math.random()) * unit * 11;
-            px = r * Math.cos(angle) - unit*5;
+            r = Math.sqrt(Math.random()) * unit * 11 * padK;
+            px = r * Math.cos(angle) - unit * 5 * padK;
             py = r * Math.sin(angle) + unit*3;
         }
         let sx = cx + px;
